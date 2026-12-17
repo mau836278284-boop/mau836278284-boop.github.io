@@ -142,14 +142,16 @@
       filter: blur(0);
     }
 
-    body.player-open .stage {
+    body.player-open .stage,
+    body.tt-open .stage {
       opacity: 0.32;
       transform: scale(0.93);
       filter: blur(5px);
       pointer-events: none;
     }
 
-    body.player-open .player-bar {
+    body.player-open .player-bar,
+    body.tt-open .player-bar {
       opacity: 0;
       transform: translateX(-50%) translateY(24px) scale(0.95);
       pointer-events: none;
@@ -164,7 +166,7 @@
       gap: 12px;
       transform-style: preserve-3d;
       will-change: transform;
-      touch-action: none;
+      touch-action: pan-y;
     }
 
     .bio-card {
@@ -1005,6 +1007,403 @@
       flex-shrink: 0;
     }
 
+    /* TikTok feed section */
+    .tt-section {
+      position: relative;
+      width: 100%;
+      border-radius: 16px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+      transform: translateZ(10px);
+      padding: 13px 0 12px;
+      overflow: hidden;
+    }
+
+    .tt-head {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 0 15px 11px;
+    }
+
+    .tt-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .tt-logo svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .tt-title-wrap {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tt-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tt-tag {
+      font-family: var(--font-mono);
+      font-size: 0.61rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--accent);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      flex-shrink: 0;
+    }
+
+    .tt-sub {
+      margin-top: 2px;
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      color: var(--text-muted);
+    }
+
+    .tt-open {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+      text-decoration: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .tt-open.is-hovered,
+    .tt-open:hover {
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.11);
+    }
+
+    .tt-rail {
+      display: flex;
+      gap: 10px;
+      padding: 4px 15px 10px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: none;
+      perspective: 700px;
+      cursor: grab;
+    }
+
+    .tt-rail::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tt-rail.is-dragging {
+      cursor: grabbing;
+    }
+
+    .tt-card {
+      position: relative;
+      flex: 0 0 auto;
+      width: 116px;
+      aspect-ratio: 9 / 16;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      padding: 0;
+      overflow: hidden;
+      cursor: pointer;
+      scroll-snap-align: center;
+      transform: perspective(700px) rotateY(var(--ry, 0deg)) scale(var(--sc, 1));
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      will-change: transform;
+      color: inherit;
+      font: inherit;
+      -webkit-user-drag: none;
+    }
+
+    .tt-card.is-hovered {
+      border-color: var(--accent);
+      box-shadow: 0 10px 28px -8px var(--accent-glow);
+    }
+
+    .tt-inner {
+      position: absolute;
+      inset: 0;
+      display: block;
+      transform: rotateX(var(--rx, 0deg)) rotateY(var(--hry, 0deg));
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .tt-card img.cover {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      opacity: 0.94;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+
+    .tt-shade {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(5, 5, 7, 0.06) 0%, rgba(5, 5, 7, 0.12) 42%, rgba(5, 5, 7, 0.94) 100%);
+      pointer-events: none;
+    }
+
+    .tt-glare {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at var(--mx, 50%) var(--my, 30%), rgba(255, 255, 255, 0.24), transparent 58%);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+
+    .tt-card.is-tilting .tt-glare {
+      opacity: 1;
+    }
+
+    .tt-views {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(5, 5, 7, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      font-family: var(--font-mono);
+      font-size: 0.56rem;
+      color: #fff;
+      pointer-events: none;
+    }
+
+    .tt-views svg {
+      width: 9px;
+      height: 9px;
+      opacity: 0.85;
+    }
+
+    .tt-play {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(8, 9, 13, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      pointer-events: none;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, background 0.2s;
+    }
+
+    .tt-play svg {
+      width: 12px;
+      height: 12px;
+      margin-left: 2px;
+    }
+
+    .tt-card.is-hovered .tt-play,
+    .tt-open:hover .tt-play {
+      transform: translate(-50%, -50%) scale(1.12);
+      border-color: var(--accent);
+      background: rgba(8, 9, 13, 0.72);
+    }
+
+    .tt-desc {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      font-size: 0.6rem;
+      line-height: 1.32;
+      color: #fff;
+      text-align: left;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+    }
+
+    .tt-card.is-clicked .tt-inner {
+      animation: ttInnerPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tt-card.is-clicked .tt-play {
+      border-color: var(--accent);
+      background: rgba(8, 9, 13, 0.75);
+      box-shadow: 0 0 22px 2px var(--accent-glow);
+    }
+
+    @keyframes ttInnerPop {
+      0%   { transform: scale(0.9); filter: brightness(1); }
+      45%  { transform: scale(1.06); filter: brightness(1.25); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+
+    .tt-skeleton {
+      flex: 0 0 auto;
+      width: 116px;
+      aspect-ratio: 9 / 16;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: linear-gradient(100deg, rgba(255, 255, 255, 0.04) 30%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.04) 70%);
+      background-size: 220% 100%;
+      animation: ttShimmer 1.5s linear infinite;
+    }
+
+    @keyframes ttShimmer {
+      0%   { background-position: 120% 0; }
+      100% { background-position: -120% 0; }
+    }
+
+    .tt-empty {
+      padding: 4px 15px 6px;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--text-muted);
+    }
+
+    /* TikTok video modal */
+    .tt-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 46;
+      background: rgba(4, 5, 8, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.32s;
+    }
+
+    .tt-modal-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+    }
+
+    .tt-modal {
+      width: min(92vw, 384px);
+      border-radius: 24px;
+      padding: 14px;
+      background: rgba(14, 15, 21, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85), 0 0 40px -12px var(--accent-glow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      opacity: 0;
+      transform: translateY(38px) scale(0.9);
+      transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
+    }
+
+    .tt-modal-backdrop.open .tt-modal {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .tt-frame-wrap {
+      width: 100%;
+      height: min(68vh, 620px);
+      max-width: 100%;
+      margin: 0 auto;
+      aspect-ratio: 9 / 16;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.7);
+    }
+
+    .tt-frame-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #000;
+    }
+
+    .tt-modal-desc {
+      font-size: 0.74rem;
+      line-height: 1.4;
+      color: rgba(226, 232, 240, 0.8);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .tt-modal-desc:empty {
+      display: none;
+    }
+
+    .tt-open-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.04em;
+      text-decoration: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .tt-open-link:hover {
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.09);
+    }
+
     .toast {
       position: fixed;
       left: 50%;
@@ -1059,6 +1458,9 @@
 
       <!-- Telegram Channel Last Post Card -->
       <a class="tg-news-card" id="tg-news-card" href="https://t.me/bio_cyro" target="_blank" rel="noopener noreferrer"></a>
+
+      <!-- TikTok latest videos -->
+      <section class="tt-section" id="tt-section" aria-label="TikTok"></section>
     </div>
   </main>
 
@@ -1150,6 +1552,19 @@
     </section>
   </div>
 
+  <!-- TikTok Video Overlay Player -->
+  <div class="tt-modal-backdrop" id="tt-modal-backdrop">
+    <section class="tt-modal" id="tt-modal" aria-label="TikTok">
+      <div class="pm-top">
+        <span class="pm-label" id="tt-modal-label">TikTok</span>
+        <button class="pm-close" id="btn-close-tt" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="tt-frame-wrap" id="tt-frame-wrap"></div>
+      <div class="tt-modal-desc" id="tt-modal-desc"></div>
+      <a class="tt-open-link" id="tt-open-link" href="https://www.tiktok.com/@wwwwwxz6967" target="_blank" rel="noopener noreferrer">Открыть в TikTok <span>↗</span></a>
+    </section>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -1205,7 +1620,12 @@
         { id: "telegram", name: "Telegram", url: "https://t.me/cyro_4ki" },
         { id: "tiktok", name: "TikTok", url: "https://www.tiktok.com/@golda_coh" },
         { id: "twitch", name: "Twitch", url: "https://www.twitch.tv/myrr_cyro" }
-      ]
+      ],
+      tiktok: {
+        handle: "wwwwwxz6967",
+        profileUrl: "https://www.tiktok.com/@wwwwwxz6967",
+        videos: []
+      }
     };
 
     const SOCIAL_ICONS = {
@@ -1221,6 +1641,13 @@
       cardContent: document.getElementById("card-content"),
       cardGlare: document.getElementById("card-glare"),
       tgNewsCard: document.getElementById("tg-news-card"),
+      ttSection: document.getElementById("tt-section"),
+      ttModalBackdrop: document.getElementById("tt-modal-backdrop"),
+      ttModalLabel: document.getElementById("tt-modal-label"),
+      ttFrameWrap: document.getElementById("tt-frame-wrap"),
+      ttModalDesc: document.getElementById("tt-modal-desc"),
+      ttOpenLink: document.getElementById("tt-open-link"),
+      btnCloseTt: document.getElementById("btn-close-tt"),
       playerBar: document.getElementById("player-bar"),
       playerCoverWrap: document.getElementById("player-cover-wrap"),
       playerTrack: document.getElementById("player-track"),
@@ -1399,8 +1826,221 @@
         </div>
       `;
 
+      renderTikTok();
       renderPlayerMeta();
     }
+
+    // =========================================================================
+    // TIKTOK FEED
+    // =========================================================================
+    const TT_PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
+    const TT_VIEW_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const ttState = { sig: "", railBound: false };
+
+    function escHtml(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtPlayCount(n) {
+      const v = Number(n) || 0;
+      if (v >= 1000000) return (v / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+      if (v >= 1000) return (v / 1000).toFixed(1).replace(/\.0$/, "") + "K";
+      return String(v);
+    }
+
+    function ttHeadHtml(tt, count) {
+      const handle = escHtml(tt.handle || "wwwwwxz6967");
+      const url = escHtml(tt.profileUrl || `https://www.tiktok.com/@${handle}`);
+      return `
+        <div class="tt-head">
+          <div class="tt-logo">${SOCIAL_ICONS.tiktok}</div>
+          <div class="tt-title-wrap">
+            <div class="tt-name">@${handle} <span class="tt-tag">TikTok</span></div>
+            <div class="tt-sub">${count ? `${count} видео · последние` : "загрузка видео…"}</div>
+          </div>
+          <a class="tt-open" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="Открыть профиль в TikTok">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 17 17 7M7 7h10v10"/>
+            </svg>
+          </a>
+        </div>
+      `;
+    }
+
+    function ttSkeletonHtml(tt) {
+      return ttHeadHtml(tt, 0) + `<div class="tt-rail">${'<div class="tt-skeleton"></div>'.repeat(4)}</div>`;
+    }
+
+    function renderTikTok() {
+      if (!el.ttSection) return;
+      const tt = PROFILE_CONFIG.tiktok || { handle: "wwwwwxz6967", profileUrl: "https://www.tiktok.com/@wwwwwxz6967", videos: [] };
+      const vids = Array.isArray(tt.videos) ? tt.videos : [];
+      const sig = JSON.stringify(vids.map(v => [v.id, v.desc || "", v.playCount || 0]));
+
+      if (sig === ttState.sig && el.ttSection.dataset.ready === "1") {
+        el.ttSection.querySelectorAll(".tt-card").forEach((card, i) => {
+          const fresh = vids[i];
+          if (!fresh) return;
+          const img = card.querySelector("img.cover");
+          if (img && fresh.coverUrl && card.dataset.cover !== fresh.coverUrl) {
+            img.src = fresh.coverUrl;
+            card.dataset.cover = fresh.coverUrl;
+          }
+        });
+        return;
+      }
+      ttState.sig = sig;
+      el.ttSection.dataset.ready = "1";
+
+      if (!vids.length) {
+        el.ttSection.innerHTML = ttHeadHtml(tt, 0) + `<div class="tt-rail">${'<div class="tt-skeleton"></div>'.repeat(4)}</div><div class="tt-empty">Видео подтянутся из ленты TikTok…</div>`;
+        return;
+      }
+
+      el.ttSection.innerHTML = ttHeadHtml(tt, vids.length) + `
+        <div class="tt-rail" id="tt-rail">
+          ${vids.map((v, i) => `
+            <button class="tt-card" type="button" data-tt-idx="${i}" data-cover="${escHtml(v.coverUrl || "")}" aria-label="Открыть видео TikTok">
+              <span class="tt-inner">
+                ${v.coverUrl ? `<img class="cover" src="${escHtml(v.coverUrl)}" alt="" loading="lazy" draggable="false" onerror="this.remove()">` : ""}
+                <span class="tt-shade"></span>
+                <span class="tt-glare"></span>
+                <span class="tt-views">${TT_VIEW_ICON}${fmtPlayCount(v.playCount)}</span>
+                <span class="tt-play">${TT_PLAY_ICON}</span>
+                ${v.desc ? `<span class="tt-desc">${escHtml(v.desc)}</span>` : ""}
+              </span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+
+      bindTikTokRail();
+      updateTikTok3D();
+    }
+
+    function updateTikTok3D() {
+      const rail = document.getElementById("tt-rail");
+      if (!rail) return;
+      const rr = rail.getBoundingClientRect();
+      if (!rr.width) return;
+      const cx = rr.left + rr.width / 2;
+      rail.querySelectorAll(".tt-card").forEach(card => {
+        const b = card.getBoundingClientRect();
+        const n = (b.left + b.width / 2 - cx) / (rr.width / 2);
+        const clamped = Math.max(-1.6, Math.min(1.6, n));
+        card.style.setProperty("--ry", (clamped * -16).toFixed(1) + "deg");
+        card.style.setProperty("--sc", (1 - Math.min(0.14, Math.abs(clamped) * 0.075)).toFixed(3));
+      });
+    }
+
+    function bindTikTokRail() {
+      const rail = document.getElementById("tt-rail");
+      if (!rail) return;
+      let raf = 0;
+      rail.addEventListener("scroll", () => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          updateTikTok3D();
+        });
+      }, { passive: true });
+
+      const drag = { active: false, x: 0, left: 0, moved: false, t: 0 };
+      rail.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(".tt-open")) return;
+        drag.active = true;
+        drag.x = e.clientX;
+        drag.left = rail.scrollLeft;
+        drag.moved = false;
+        drag.t = Date.now();
+      });
+      rail.addEventListener("pointermove", (e) => {
+        if (!drag.active) return;
+        const dx = e.clientX - drag.x;
+        if (!drag.moved && Math.abs(dx) > 6) {
+          drag.moved = true;
+          rail.classList.add("is-dragging");
+        }
+        if (drag.moved) rail.scrollLeft = drag.left - dx;
+      });
+      const endDrag = () => {
+        if (!drag.active) return;
+        drag.active = false;
+        rail.classList.remove("is-dragging");
+        if (drag.moved) {
+          rail.dataset.dragged = "1";
+          const cur = rail.scrollLeft;
+          const step = rail.firstElementChild ? (rail.firstElementChild.getBoundingClientRect().width + 10) : 126;
+          const maxLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
+          const target = Math.max(0, Math.min(maxLeft, Math.round(cur / step) * step));
+          rail.scrollTo({ left: target, behavior: "smooth" });
+          setTimeout(() => { rail.dataset.dragged = "0"; }, 60);
+        }
+      };
+      rail.addEventListener("pointerup", endDrag);
+      rail.addEventListener("pointercancel", endDrag);
+      rail.addEventListener("pointerleave", endDrag);
+
+      rail.querySelectorAll(".tt-card").forEach(card => {
+        card.addEventListener("click", () => {
+          if (rail.dataset.dragged === "1") return;
+          const idx = parseInt(card.dataset.ttIdx, 10);
+          if (isNaN(idx)) return;
+          card.classList.remove("is-clicked");
+          void card.offsetWidth;
+          card.classList.add("is-clicked");
+          setTimeout(() => card.classList.remove("is-clicked"), 360);
+          openTikTokModal(idx);
+        });
+
+        card.addEventListener("pointermove", (e) => {
+          if (e.pointerType !== "mouse") return;
+          const r = card.getBoundingClientRect();
+          if (!r.width) return;
+          const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+          const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+          card.style.setProperty("--hry", (nx * 12).toFixed(1) + "deg");
+          card.style.setProperty("--rx", (-ny * 9).toFixed(1) + "deg");
+          card.style.setProperty("--mx", (((nx + 1) / 2) * 100).toFixed(1) + "%");
+          card.style.setProperty("--my", (((ny + 1) / 2) * 100).toFixed(1) + "%");
+          card.classList.add("is-tilting");
+        });
+        card.addEventListener("pointerleave", () => {
+          card.style.setProperty("--hry", "0deg");
+          card.style.setProperty("--rx", "0deg");
+          card.classList.remove("is-tilting");
+        });
+      });
+    }
+
+    function openTikTokModal(idx) {
+      const tt = PROFILE_CONFIG.tiktok || {};
+      const vids = tt.videos || [];
+      const v = vids[idx];
+      if (!v || !v.id) return;
+      if (isPlaying) setPlaying(false);
+      el.ttModalLabel.textContent = `TikTok · @${tt.handle || "wwwwwxz6967"}`;
+      el.ttFrameWrap.innerHTML = `<iframe src="https://www.tiktok.com/embed/v2/${encodeURIComponent(v.id)}?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="TikTok"></iframe>`;
+      el.ttModalDesc.textContent = v.desc || "";
+      el.ttOpenLink.href = v.url || tt.profileUrl || "https://www.tiktok.com/";
+      document.body.classList.add("tt-open");
+      requestAnimationFrame(() => el.ttModalBackdrop.classList.add("open"));
+    }
+
+    function closeTikTokModal() {
+      el.ttModalBackdrop.classList.remove("open");
+      document.body.classList.remove("tt-open");
+      setTimeout(() => {
+        if (!el.ttModalBackdrop.classList.contains("open")) el.ttFrameWrap.innerHTML = "";
+      }, 340);
+    }
+
+    el.btnCloseTt.addEventListener("click", () => { pulseCtrlBtn(el.btnCloseTt); closeTikTokModal(); });
+    el.ttModalBackdrop.addEventListener("click", (e) => { if (e.target === el.ttModalBackdrop) closeTikTokModal(); });
 
     function renderPlayerMeta() {
       const title = PROFILE_CONFIG.music.title || "Без названия";
@@ -1498,12 +2138,12 @@
     }
 
     window.addEventListener("pointerdown", (e) => {
-      if (el.modalBackdrop.classList.contains("open")) return;
+      if (el.modalBackdrop.classList.contains("open") || el.ttModalBackdrop.classList.contains("open")) return;
       if (!e.target.closest("a, button, #player-bar")) {
         pointerDownAnywhere = true;
       }
       const under = document.elementFromPoint(e.clientX, e.clientY);
-      const hitBtn = under && under.closest(".social-item, .tg-news-card, .ctrl-btn");
+      const hitBtn = under && under.closest(".social-item, .tg-news-card, .tt-card, .tt-open, .ctrl-btn");
       setHoveredInteractive(hitBtn || null);
       if (e.target.closest("#tilt-stage") && !e.target.closest("a, button")) {
         updateTiltFromPoint(e.clientX, e.clientY, true);
@@ -1511,9 +2151,9 @@
     });
 
     window.addEventListener("pointermove", (e) => {
-      if (el.modalBackdrop.classList.contains("open")) return;
+      if (el.modalBackdrop.classList.contains("open") || el.ttModalBackdrop.classList.contains("open")) return;
       const under = document.elementFromPoint(e.clientX, e.clientY);
-      const hitBtn = under && under.closest(".social-item, .tg-news-card, .ctrl-btn");
+      const hitBtn = under && under.closest(".social-item, .tg-news-card, .tt-card, .tt-open, .ctrl-btn");
       setHoveredInteractive(hitBtn || null);
 
       const rect = el.tiltStage.getBoundingClientRect();
@@ -1928,6 +2568,13 @@
         if (data.channel.lastPostText) PROFILE_CONFIG.telegram.lastPostText = data.channel.lastPostText;
         if (data.channel.lastPostDate) PROFILE_CONFIG.telegram.lastPostDate = data.channel.lastPostDate;
       }
+      if (data.tiktok && Array.isArray(data.tiktok.videos)) {
+        PROFILE_CONFIG.tiktok = {
+          handle: data.tiktok.handle || PROFILE_CONFIG.tiktok.handle,
+          profileUrl: data.tiktok.profileUrl || PROFILE_CONFIG.tiktok.profileUrl,
+          videos: data.tiktok.videos
+        };
+      }
       el.tgNewsCard.addEventListener("click", (e) => {
       e.preventDefault();
       openUrlAfterAnimation(el.tgNewsCard, 440);
@@ -2005,7 +2652,7 @@
     renderCard();
     hitViewsCounter();
     resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("resize", () => { resizeCanvas(); updateTikTok3D(); });
     requestAnimationFrame(renderBg);
     requestAnimationFrame(animateTilt);
     initialSyncPromise = syncTelegramFeed();
