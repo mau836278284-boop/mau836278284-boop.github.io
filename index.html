@@ -1128,8 +1128,6 @@
       scrollbar-width: none;
       -webkit-overflow-scrolling: touch;
       touch-action: none;
-      perspective: 700px;
-      perspective-origin: 50% 50%;
       cursor: grab;
     }
 
@@ -1152,11 +1150,10 @@
       padding: 0;
       overflow: hidden;
       cursor: pointer;
-      transform: rotateY(var(--ry, 0deg)) scale(var(--sc, 1)) translateZ(0);
+      transform: perspective(700px) rotateY(var(--ry, 0deg)) scale(var(--sc, 1)) translateZ(0);
       transition: border-color 0.2s ease;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
-      contain: layout paint;
       color: inherit;
       font: inherit;
       -webkit-user-drag: none;
