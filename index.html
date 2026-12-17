@@ -1112,6 +1112,13 @@
       background: rgba(255, 255, 255, 0.11);
     }
 
+    .tt-section.is-scrolling {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: rgba(13, 14, 19, 0.92);
+      box-shadow: none;
+    }
+
     .tt-rail {
       display: flex;
       gap: 10px;
@@ -1122,6 +1129,7 @@
       -webkit-overflow-scrolling: touch;
       touch-action: none;
       perspective: 700px;
+      perspective-origin: 50% 50%;
       cursor: grab;
     }
 
@@ -1144,10 +1152,11 @@
       padding: 0;
       overflow: hidden;
       cursor: pointer;
-      scroll-snap-align: center;
-      transform: perspective(700px) rotateY(var(--ry, 0deg)) scale(var(--sc, 1));
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-      will-change: transform;
+      transform: rotateY(var(--ry, 0deg)) scale(var(--sc, 1)) translateZ(0);
+      transition: border-color 0.2s ease;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      contain: layout paint;
       color: inherit;
       font: inherit;
       -webkit-user-drag: none;
@@ -1156,6 +1165,10 @@
     .tt-card.is-hovered {
       border-color: var(--accent);
       box-shadow: 0 10px 28px -8px var(--accent-glow);
+    }
+
+    .tt-section.is-scrolling .tt-card {
+      box-shadow: none;
     }
 
     .tt-inner {
@@ -1934,41 +1947,74 @@
       updateTikTok3D();
     }
 
+    const ttRailState = { rail: null, cards: [], centers: [], railW: 0, raf: 0, idleTimer: 0, dragRaf: 0 };
+
+    // Замеряем позиции карточек один раз (без чтения layout на каждом кадре)
+    function measureTikTokRail() {
+      const rail = document.getElementById("tt-rail");
+      if (!rail) return;
+      const cards = Array.from(rail.querySelectorAll(".tt-card"));
+      ttRailState.rail = rail;
+      ttRailState.cards = cards;
+      ttRailState.railW = rail.clientWidth || 1;
+      ttRailState.centers = cards.map(c => (c.offsetLeft - rail.offsetLeft) + c.offsetWidth / 2);
+    }
+
     function updateTikTok3D() {
       const rail = document.getElementById("tt-rail");
       if (!rail) return;
-      const rr = rail.getBoundingClientRect();
-      if (!rr.width) return;
-      const cx = rr.left + rr.width / 2;
-      rail.querySelectorAll(".tt-card").forEach(card => {
-        const b = card.getBoundingClientRect();
-        const n = (b.left + b.width / 2 - cx) / (rr.width / 2);
-        const clamped = Math.max(-1.6, Math.min(1.6, n));
-        card.style.setProperty("--ry", (clamped * -16).toFixed(1) + "deg");
+      if (ttRailState.rail !== rail || ttRailState.cards.length !== rail.children.length) {
+        measureTikTokRail();
+      }
+      const st = ttRailState;
+      if (!st.cards.length) return;
+      const half = (st.railW || 1) / 2;
+      const viewCenter = rail.scrollLeft + half;
+      for (let i = 0; i < st.cards.length; i++) {
+        const n = (st.centers[i] - viewCenter) / half;
+        const clamped = Math.max(-1.5, Math.min(1.5, n));
+        const card = st.cards[i];
+        card.style.setProperty("--ry", (clamped * -15).toFixed(1) + "deg");
         card.style.setProperty("--sc", (1 - Math.min(0.14, Math.abs(clamped) * 0.075)).toFixed(3));
+      }
+    }
+
+    function scheduleTikTok3D() {
+      if (ttRailState.raf) return;
+      ttRailState.raf = requestAnimationFrame(() => {
+        ttRailState.raf = 0;
+        updateTikTok3D();
       });
+    }
+
+    // Во время скролла временно убираем тяжёлый backdrop-filter/тень у секции
+    let ttScrollingFlag = false;
+    function markTikTokScrolling() {
+      ttScrollingFlag = true;
+      if (el.ttSection) el.ttSection.classList.add("is-scrolling");
+      clearTimeout(ttRailState.idleTimer);
+      ttRailState.idleTimer = setTimeout(() => {
+        ttScrollingFlag = false;
+        if (el.ttSection) el.ttSection.classList.remove("is-scrolling");
+      }, 180);
     }
 
     function bindTikTokRail() {
       const rail = document.getElementById("tt-rail");
       if (!rail) return;
-      let raf = 0;
+      measureTikTokRail();
       rail.addEventListener("scroll", () => {
-        if (raf) return;
-        raf = requestAnimationFrame(() => {
-          raf = 0;
-          updateTikTok3D();
-        });
+        markTikTokScrolling();
+        scheduleTikTok3D();
       }, { passive: true });
 
-      const drag = { active: false, x: 0, left: 0, moved: false, t: 0 };
+      const drag = { active: false, x: 0, left: 0, moved: false };
       rail.addEventListener("pointerdown", (e) => {
         if (e.target.closest(".tt-open")) return;
         drag.active = true;
         drag.x = e.clientX;
         drag.left = rail.scrollLeft;
         drag.moved = false;
-        drag.t = Date.now();
       });
       rail.addEventListener("pointermove", (e) => {
         if (!drag.active) return;
@@ -1977,7 +2023,11 @@
           drag.moved = true;
           rail.classList.add("is-dragging");
         }
-        if (drag.moved) rail.scrollLeft = drag.left - dx;
+        if (drag.moved) {
+          rail.scrollLeft = drag.left - dx;
+          markTikTokScrolling();
+          scheduleTikTok3D();
+        }
       });
       const endDrag = () => {
         if (!drag.active) return;
@@ -1986,7 +2036,7 @@
         if (drag.moved) {
           rail.dataset.dragged = "1";
           const cur = rail.scrollLeft;
-          const step = rail.firstElementChild ? (rail.firstElementChild.getBoundingClientRect().width + 10) : 126;
+          const step = rail.firstElementChild ? (rail.firstElementChild.offsetWidth + 10) : 126;
           const maxLeft = Math.max(0, rail.scrollWidth - rail.clientWidth);
           const target = Math.max(0, Math.min(maxLeft, Math.round(cur / step) * step));
           rail.scrollTo({ left: target, behavior: "smooth" });
@@ -2244,7 +2294,18 @@
       }
     }
 
+    let bgSkipFrame = false;
     function renderBg() {
+      // во время свайпа ленты TikTok рисуем фон через кадр, чтобы не просаживать 3D
+      if (ttScrollingFlag) {
+        bgSkipFrame = !bgSkipFrame;
+        if (bgSkipFrame) {
+          requestAnimationFrame(renderBg);
+          return;
+        }
+      } else {
+        bgSkipFrame = false;
+      }
       ctx.fillStyle = "#040406";
       ctx.fillRect(0, 0, cw, ch);
       const linkDist = Math.min(145, Math.max(105, cw * 0.18));
@@ -2667,7 +2728,7 @@
     renderCard();
     hitViewsCounter();
     resizeCanvas();
-    window.addEventListener("resize", () => { resizeCanvas(); updateTikTok3D(); });
+    window.addEventListener("resize", () => { resizeCanvas(); measureTikTokRail(); updateTikTok3D(); });
     requestAnimationFrame(renderBg);
     requestAnimationFrame(animateTilt);
     initialSyncPromise = syncTelegramFeed();
