@@ -1638,6 +1638,7 @@
       splash: document.getElementById("splash"),
       splashLogo: document.getElementById("splash-logo"),
       tiltStage: document.getElementById("tilt-stage"),
+      bioCard: document.getElementById("bio-card"),
       cardContent: document.getElementById("card-content"),
       cardGlare: document.getElementById("card-glare"),
       tgNewsCard: document.getElementById("tg-news-card"),
@@ -2111,7 +2112,7 @@
     }
 
     function updateTiltFromPoint(clientX, clientY, isPressed) {
-      const rect = el.tiltStage.getBoundingClientRect();
+      const rect = el.bioCard.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const insideCard =
         clientX >= rect.left && clientX <= rect.right &&
@@ -2123,8 +2124,11 @@
       tiltTarget.ry = nx * maxDeg;
       tiltTarget.rx = -ny * maxDeg;
       tiltTarget.scale = isPressed && insideCard ? 0.985 : 1.01;
-      tiltTarget.gx = ((nx + 1) / 2) * 100;
-      tiltTarget.gy = ((ny + 1) / 2) * 100;
+      // блик считается по самой карточке (а не по всей .tilt-stage), иначе он смещён вверх
+      const pctX = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+      const pctY = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
+      tiltTarget.gx = pctX;
+      tiltTarget.gy = pctY;
       el.tiltStage.classList.add("is-active");
     }
 
@@ -2156,7 +2160,7 @@
       const hitBtn = under && under.closest(".social-item, .tg-news-card, .tt-card, .tt-open, .ctrl-btn");
       setHoveredInteractive(hitBtn || null);
 
-      const rect = el.tiltStage.getBoundingClientRect();
+      const rect = el.bioCard.getBoundingClientRect();
       const overCard =
         e.clientX >= rect.left && e.clientX <= rect.right &&
         e.clientY >= rect.top && e.clientY <= rect.bottom;
@@ -2181,8 +2185,8 @@
       tiltCur.rx += (tiltTarget.rx - tiltCur.rx) * k;
       tiltCur.ry += (tiltTarget.ry - tiltCur.ry) * k;
       tiltCur.scale += (tiltTarget.scale - tiltCur.scale) * k;
-      tiltCur.gx += (tiltTarget.gx - tiltCur.gx) * 0.2;
-      tiltCur.gy += (tiltTarget.gy - tiltCur.gy) * 0.2;
+      tiltCur.gx += (tiltTarget.gx - tiltCur.gx) * 0.34;
+      tiltCur.gy += (tiltTarget.gy - tiltCur.gy) * 0.34;
 
       el.tiltStage.style.transform =
         `rotateX(${tiltCur.rx.toFixed(3)}deg) rotateY(${tiltCur.ry.toFixed(3)}deg) scale(${tiltCur.scale.toFixed(4)})`;
