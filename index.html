@@ -1,0 +1,2015 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>cyro — bio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050507;
+      --card-bg: rgba(13, 14, 19, 0.72);
+      --card-border: rgba(255, 255, 255, 0.11);
+      --card-border-hover: rgba(255, 255, 255, 0.24);
+      --text: #f3f4f8;
+      --text-muted: rgba(226, 232, 240, 0.64);
+      --accent: #e2e8f0;
+      --accent-glow: rgba(226, 232, 240, 0.4);
+      --divider: linear-gradient(90deg, transparent, rgba(226, 232, 240, 0.75), transparent);
+      --radius: 20px;
+      --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.72) 100%);
+    }
+
+    /* Click-to-enter splash */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: rgba(5, 5, 7, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      cursor: pointer;
+      transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1), transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.5s;
+    }
+
+    #splash.hidden {
+      opacity: 0;
+      transform: scale(1.06);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-logo {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 6vw, 3rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: #fff;
+      text-shadow: 0 0 28px var(--accent-glow);
+    }
+
+    .splash-sub {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      animation: pulseText 2.2s ease-in-out infinite;
+    }
+
+    .splash-arrow {
+      font-size: 0.9rem;
+      color: var(--accent);
+      opacity: 0.8;
+      animation: bounceDown 1.8s ease-in-out infinite;
+    }
+
+    @keyframes pulseText {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 0.95; }
+    }
+
+    @keyframes bounceDown {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(5px); }
+    }
+
+    /* Main stage */
+    .stage {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 16px 96px;
+      overflow-y: auto;
+      perspective: 1000px;
+      opacity: 0;
+      transform: scale(0.94) translateY(14px);
+      filter: blur(6px);
+      transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.16, 1, 0.3, 1), filter 0.4s ease;
+    }
+
+    body.entered .stage {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      filter: blur(0);
+    }
+
+    body.player-open .stage {
+      opacity: 0.32;
+      transform: scale(0.93);
+      filter: blur(5px);
+      pointer-events: none;
+    }
+
+    body.player-open .player-bar {
+      opacity: 0;
+      transform: translateX(-50%) translateY(24px) scale(0.95);
+      pointer-events: none;
+    }
+
+    .tilt-stage {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      transform-style: preserve-3d;
+      will-change: transform;
+      touch-action: none;
+    }
+
+    .bio-card {
+      position: relative;
+      width: 100%;
+      border-radius: var(--radius);
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(18px) saturate(135%);
+      -webkit-backdrop-filter: blur(18px) saturate(135%);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      transform-style: preserve-3d;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .tilt-stage.is-active .bio-card {
+      border-color: var(--card-border-hover);
+      box-shadow:
+        0 30px 75px rgba(0, 0, 0, 0.8),
+        0 0 32px -8px var(--accent-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .card-glare {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0;
+      background: radial-gradient(
+        circle 240px at var(--gx, 50%) var(--gy, 50%),
+        rgba(255, 255, 255, 0.14),
+        rgba(255, 255, 255, 0.03) 45%,
+        transparent 75%
+      );
+      transition: opacity 0.25s ease;
+    }
+
+    .tilt-stage.is-active .card-glare {
+      opacity: 1;
+    }
+
+    .card-inner {
+      position: relative;
+      z-index: 2;
+      padding: 24px 24px 22px;
+      transform: translateZ(16px);
+    }
+
+    .lp-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .lp-user {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .avatar-ring {
+      position: relative;
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      padding: 2px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.45), var(--accent), rgba(255,255,255,0.12));
+      box-shadow: 0 0 22px -4px var(--accent-glow);
+      flex-shrink: 0;
+    }
+
+    .avatar-img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #0d0f14;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.4rem;
+      color: #fff;
+    }
+
+    .status-dot {
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #22c55e;
+      border: 2.5px solid #0d0e13;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.7);
+    }
+
+    .status-dot.is-online { background: #22c55e; box-shadow: 0 0 10px rgba(34, 197, 94, 0.75); }
+    .status-dot.is-recently { background: #f59e0b; box-shadow: 0 0 10px rgba(245, 158, 11, 0.7); }
+    .status-dot.is-offline { background: #64748b; box-shadow: none; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: rgba(241, 245, 249, 0.9);
+    }
+
+    .status-pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-pill-dot.is-online { background: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.8); }
+    .status-pill-dot.is-recently { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.75); }
+    .status-pill-dot.is-offline { background: #64748b; }
+
+    .name-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .display-name {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #fff;
+      text-shadow: 0 0 18px var(--accent-glow);
+    }
+
+    .badge-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .badge-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+
+    .handle-sub {
+      margin-top: 2px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .meta-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .typewriter-box {
+      margin-top: 16px;
+      min-height: 24px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: rgba(241, 245, 249, 0.88);
+    }
+
+    .cursor-caret {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--accent);
+      vertical-align: -2px;
+      margin-left: 2px;
+      animation: blinkCaret 0.9s steps(2, start) infinite;
+    }
+
+    @keyframes blinkCaret {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    .card-divider {
+      height: 1px;
+      width: 100%;
+      margin: 16px 0;
+      background: var(--divider);
+      opacity: 0.55;
+    }
+
+    .social-grid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .social-item {
+      position: relative;
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(255, 255, 255, 0.88);
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .social-item:hover {
+        transform: translateY(-3px) scale(1.06);
+        border-color: var(--accent);
+        color: var(--accent);
+        background: rgba(255, 255, 255, 0.09);
+        box-shadow: 0 6px 20px -4px var(--accent-glow);
+      }
+
+      .social-item:hover .social-tooltip {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+    }
+
+    .social-item.is-hovered {
+      transform: translateY(-4px) scale(1.1);
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 8px 24px -4px var(--accent-glow);
+    }
+
+    .social-item.is-hovered .social-tooltip {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .social-item:active {
+      transform: scale(0.84);
+    }
+
+    .social-item::after {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      border-radius: 14px;
+      border: 1.5px solid var(--accent);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .social-item.is-clicked {
+      animation: socialClickPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .social-item.is-clicked::after {
+      animation: ringBurst 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes socialClickPop {
+      0%   { transform: scale(0.82); box-shadow: 0 0 0 0 var(--accent-glow); }
+      45%  { transform: scale(1.16); box-shadow: 0 0 26px 4px var(--accent-glow); }
+      100% { transform: scale(1);    box-shadow: 0 0 12px 0 var(--accent-glow); }
+    }
+
+    @keyframes ringBurst {
+      0%   { transform: scale(0.85); opacity: 0.9; }
+      100% { transform: scale(1.55); opacity: 0; }
+    }
+
+    .social-item svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .social-tooltip {
+      position: absolute;
+      bottom: calc(100% + 7px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(10, 11, 16, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    /* Telegram Channel Last Post Card */
+    .tg-news-card {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      border-radius: 16px;
+      padding: 13px 15px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+      transform: translateZ(10px);
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .tg-news-card:hover {
+        border-color: var(--accent);
+        background: rgba(18, 20, 28, 0.82);
+      }
+    }
+
+    .tg-news-card.is-hovered {
+      border-color: var(--accent);
+      background: rgba(18, 20, 28, 0.86);
+      transform: translateZ(10px) scale(1.015);
+    }
+
+    .tg-news-card:active {
+      transform: translateZ(10px) scale(0.97);
+    }
+
+    .tg-news-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.18) 50%, transparent 80%);
+      transform: translateX(-120%);
+      pointer-events: none;
+    }
+
+    .tg-news-card.is-clicked {
+      border-color: var(--accent);
+      animation: tgCardPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .tg-news-card.is-clicked::after {
+      animation: sheenSweep 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes tgCardPop {
+      0%   { transform: translateZ(10px) scale(0.96); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5); }
+      45%  { transform: translateZ(10px) scale(1.025); box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), 0 0 28px -4px var(--accent-glow); }
+      100% { transform: translateZ(10px) scale(1); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5); }
+    }
+
+    @keyframes sheenSweep {
+      0%   { transform: translateX(-120%); }
+      100% { transform: translateX(120%); }
+    }
+
+    .tg-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tg-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(15, 23, 42, 0.9));
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      color: #38bdf8;
+      overflow: hidden;
+    }
+
+    .tg-avatar svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .tg-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tg-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .tg-tag {
+      font-family: var(--font-mono);
+      font-size: 0.61rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+
+    .tg-date {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+
+    .tg-sub {
+      margin-top: 3px;
+      font-size: 0.77rem;
+      line-height: 1.38;
+      color: rgba(226, 232, 240, 0.78);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .tg-go {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* Bottom Music Player Bar */
+    .player-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(560px, calc(100% - 28px));
+      padding: 9px 14px;
+      border-radius: 16px;
+      background: rgba(13, 14, 19, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    }
+
+    .player-bar:active {
+      transform: translateX(-50%) scale(0.985);
+    }
+
+    .player-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .player-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .player-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .player-track {
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-artist {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .player-progress-row {
+      margin-top: 5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+    }
+
+    .progress-track {
+      position: relative;
+      flex: 1;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+      border-radius: 999px;
+      transition: width 0.2s linear;
+    }
+
+    .player-controls {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .ctrl-btn {
+      position: relative;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.86);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      outline: none;
+      transition: transform 0.16s ease, color 0.16s ease, background 0.16s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .ctrl-btn:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--accent);
+      }
+    }
+
+    .ctrl-btn.is-hovered {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--accent);
+      transform: scale(1.08);
+    }
+
+    .ctrl-btn.is-pressed {
+      animation: ctrlPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes ctrlPop {
+      0%   { transform: scale(0.76); background: rgba(255, 255, 255, 0.16); color: #fff; }
+      50%  { transform: scale(1.2);  background: rgba(226, 232, 240, 0.14); color: var(--accent); box-shadow: 0 0 16px var(--accent-glow); }
+      100% { transform: scale(1);    background: transparent; color: rgba(255, 255, 255, 0.86); box-shadow: none; }
+    }
+
+    /* Full Overlay Music Player Modal */
+    .player-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(4, 5, 8, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.32s;
+    }
+
+    .player-modal-backdrop.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+    }
+
+    .player-modal {
+      width: 100%;
+      max-width: 400px;
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+      border-radius: 24px;
+      padding: 20px;
+      background: rgba(14, 15, 21, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85), 0 0 40px -12px var(--accent-glow);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      opacity: 0;
+      transform: translateY(38px) scale(0.9);
+      transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
+    }
+
+    .player-modal-backdrop.open .player-modal {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .pm-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pm-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .pm-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .pm-cover {
+      width: 164px;
+      height: 164px;
+      margin: 0 auto;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+      transition: transform 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .pm-cover.is-playing {
+      transform: scale(1.03);
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.75), 0 0 32px -6px var(--accent-glow);
+    }
+
+    .pm-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .pm-meta {
+      text-align: center;
+    }
+
+    .pm-title {
+      font-family: var(--font-display);
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.3;
+    }
+
+    .pm-artist {
+      margin-top: 3px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .pm-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    .pm-play-big {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+
+    .pm-playlist-title {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .pm-playlist {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pm-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      cursor: pointer;
+      transition: background 0.18s, border-color 0.18s, transform 0.15s;
+    }
+
+    .pm-item:active { transform: scale(0.97); }
+
+    .pm-item.active {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: var(--accent);
+      box-shadow: 0 0 18px -8px var(--accent-glow);
+    }
+
+    .pm-item-cover {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .pm-item-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .pm-item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .pm-item-name {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pm-item-sub {
+      font-size: 0.69rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pm-item-dur {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: 64px;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 60;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(14, 16, 22, 0.92);
+      border: 1px solid var(--accent);
+      color: #fff;
+      font-size: 0.76rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      white-space: nowrap;
+      max-width: calc(100% - 32px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 480px) {
+      .card-inner { padding: 20px 18px 18px; }
+      .avatar-ring { width: 58px; height: 58px; }
+      .display-name { font-size: 1.28rem; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+  <div class="vignette"></div>
+
+  <!-- Splash screen -->
+  <div id="splash" role="button" tabindex="0" aria-label="Enter site">
+    <div class="splash-logo" id="splash-logo">cyro</div>
+    <div class="splash-sub">click anywhere to enter</div>
+    <div class="splash-arrow">↓</div>
+  </div>
+
+  <!-- Main interactive 3D card -->
+  <main class="stage">
+    <div class="tilt-stage" id="tilt-stage">
+      <article class="bio-card" id="bio-card">
+        <div class="card-glare" id="card-glare"></div>
+        <div id="card-content"></div>
+      </article>
+
+      <!-- Telegram Channel Last Post Card -->
+      <a class="tg-news-card" id="tg-news-card" href="https://t.me/bio_cyro" target="_blank" rel="noopener noreferrer"></a>
+    </div>
+  </main>
+
+  <!-- Bottom Music Player Bar -->
+  <footer class="player-bar" id="player-bar">
+    <div class="player-icon" id="player-cover-wrap">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M9 18V5l12-2v13"></path>
+        <circle cx="6" cy="18" r="3"></circle>
+        <circle cx="18" cy="16" r="3"></circle>
+      </svg>
+    </div>
+    <div class="player-main">
+      <div class="player-track" id="player-track">УБИЙЦЫ - Россия</div>
+      <div class="player-artist" id="player-artist">Frukt7</div>
+      <div class="player-progress-row">
+        <span id="time-cur">00:00</span>
+        <div class="progress-track" id="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <span id="time-dur">01:37</span>
+      </div>
+    </div>
+    <div class="player-controls">
+      <button class="ctrl-btn" id="btn-prev" title="Предыдущий трек" aria-label="Previous track">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+          <polygon points="19 20 9 12 19 4 19 20"></polygon>
+          <rect x="5" y="4" width="2.2" height="16"></rect>
+        </svg>
+      </button>
+      <button class="ctrl-btn" id="btn-play" title="Play / Pause" aria-label="Play or Pause">
+        <svg id="play-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+          <polygon points="6 4 20 12 6 20 6 4"></polygon>
+        </svg>
+      </button>
+      <button class="ctrl-btn" id="btn-next" title="Следующий трек" aria-label="Next track">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+          <polygon points="5 4 15 12 5 20 5 4"></polygon>
+          <rect x="16.8" y="4" width="2.2" height="16"></rect>
+        </svg>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Expanded Overlay Music Player -->
+  <div class="player-modal-backdrop" id="player-modal-backdrop">
+    <section class="player-modal" id="player-modal" aria-label="Плеер">
+      <div class="pm-top">
+        <span class="pm-label">Плейлист профиля</span>
+        <button class="pm-close" id="btn-close-player" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="pm-cover" id="modal-cover-wrap"></div>
+      <div class="pm-meta">
+        <div class="pm-title" id="modal-track">УБИЙЦЫ - Россия</div>
+        <div class="pm-artist" id="modal-artist">Frukt7</div>
+      </div>
+      <div>
+        <div class="progress-track" id="modal-progress-track" style="height:6px;">
+          <div class="progress-fill" id="modal-progress-fill"></div>
+        </div>
+        <div class="player-progress-row" style="justify-content:space-between;margin-top:6px;">
+          <span id="modal-time-cur">00:00</span>
+          <span id="modal-time-dur">01:37</span>
+        </div>
+      </div>
+      <div class="pm-controls">
+        <button class="ctrl-btn" id="modal-btn-prev" aria-label="Предыдущий">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor">
+            <polygon points="19 20 9 12 19 4 19 20"></polygon>
+            <rect x="5" y="4" width="2.2" height="16"></rect>
+          </svg>
+        </button>
+        <button class="ctrl-btn pm-play-big" id="modal-btn-play" aria-label="Play/Pause">
+          <svg id="modal-play-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
+        </button>
+        <button class="ctrl-btn" id="modal-btn-next" aria-label="Следующий">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor">
+            <polygon points="5 4 15 12 5 20 5 4"></polygon>
+            <rect x="16.8" y="4" width="2.2" height="16"></rect>
+          </svg>
+        </button>
+      </div>
+      <div>
+        <div class="pm-playlist-title">Треки из Telegram</div>
+        <div class="pm-playlist" id="modal-playlist"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // =========================================================================
+    // PROFILE CONFIG
+    // =========================================================================
+    const PROFILE_CONFIG = {
+      displayName: "cyro",
+      handle: "@cyro_4ki",
+      avatarText: "C",
+      avatarUrl: "",
+      location: "RU",
+      views: "…",
+      viewsHitUrl: "https://abacus.jasoncameron.dev/hit/cyro4ki-bio-card/views",
+      badges: [
+        { label: "DEV", title: "Developer" }
+      ],
+      typewriterLines: [
+        "ты не такая как все @xzxzxcxzxz_69 (^^)"
+      ],
+      telegram: {
+        userId: "8829123763",
+        channelId: "5722163007",
+        feedUrl: "https://api.github.com/gists/1ea538e1b07e0111ea0df76d88870e56",
+        rawFallbackUrl: "https://gist.githubusercontent.com/mau836278284-boop/1ea538e1b07e0111ea0df76d88870e56/raw/bio_state.json",
+        statusState: "online",
+        statusLabel: "в сети",
+        channelTitle: "чикатило",
+        channelAvatarUrl: "",
+        channelUrl: "https://t.me/bio_cyro",
+        lastPostText: "Загрузка последнего поста из канала…",
+        lastPostDate: "синк"
+      },
+      music: {
+        title: "УБИЙЦЫ - Россия",
+        artist: "Frukt7",
+        durationSec: 97,
+        coverUrl: "",
+        audioUrl: "",
+        audioFeedUrl: "https://gist.githubusercontent.com/mau836278284-boop/049a285788b93680d29c67079d25637d/raw/0c05c03b1bccbdf3d18c9b13876f09386c467d28/track_5262963859781627157.txt"
+      },
+      tracks: [
+        {
+          id: "5262963859781627157",
+          title: "УБИЙЦЫ - Россия",
+          artist: "Frukt7",
+          durationSec: 97,
+          coverUrl: "",
+          audioFeedUrl: "https://gist.githubusercontent.com/mau836278284-boop/049a285788b93680d29c67079d25637d/raw/0c05c03b1bccbdf3d18c9b13876f09386c467d28/track_5262963859781627157.txt"
+        }
+      ],
+      links: [
+        { id: "telegram", name: "Telegram", url: "https://t.me/cyro_4ki" },
+        { id: "tiktok", name: "TikTok", url: "https://www.tiktok.com/@golda_coh" },
+        { id: "twitch", name: "Twitch", url: "https://www.twitch.tv/myrr_cyro" }
+      ]
+    };
+
+    const SOCIAL_ICONS = {
+      telegram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 4.5 2.8 11.7c-.8.3-.8 1.4.1 1.7l4.6 1.5 1.8 5.4c.2.7 1.1.9 1.6.4l2.7-2.6 4.7 3.5c.6.4 1.5.1 1.7-.7L22.9 5.8c.2-.9-.6-1.6-1.4-1.3Z"/><path d="M7.5 14.9 19.3 7.5"/></svg>',
+      tiktok: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 1 1-2.88-2.88c.31 0 .61.05.9.14V9.41a6.33 6.33 0 0 0-.9-.07 6.34 6.34 0 1 0 6.34 6.34V8.81a8.26 8.26 0 0 0 4.76 1.5V6.89c-.35 0-.69-.07-1-.2Z"/></svg>',
+      twitch: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.2 2 2 5.7v14.5h5.2V23l2.9-2.8h4.1l6-6V2H4.2Zm14.1 11.3-3.1 3.1h-4.7l-2.6 2.6v-2.6H4.6V4.1h13.7v9.2Zm-3.1-5.6h-2v5.1h2V7.7Zm-5.1 0h-2v5.1h2V7.7Z"/></svg>'
+    };
+
+    const el = {
+      splash: document.getElementById("splash"),
+      splashLogo: document.getElementById("splash-logo"),
+      tiltStage: document.getElementById("tilt-stage"),
+      cardContent: document.getElementById("card-content"),
+      cardGlare: document.getElementById("card-glare"),
+      tgNewsCard: document.getElementById("tg-news-card"),
+      playerBar: document.getElementById("player-bar"),
+      playerCoverWrap: document.getElementById("player-cover-wrap"),
+      playerTrack: document.getElementById("player-track"),
+      playerArtist: document.getElementById("player-artist"),
+      progressFill: document.getElementById("progress-fill"),
+      progressTrack: document.getElementById("progress-track"),
+      timeCur: document.getElementById("time-cur"),
+      timeDur: document.getElementById("time-dur"),
+      btnPrev: document.getElementById("btn-prev"),
+      btnPlay: document.getElementById("btn-play"),
+      btnNext: document.getElementById("btn-next"),
+      playIcon: document.getElementById("play-icon"),
+      modalBackdrop: document.getElementById("player-modal-backdrop"),
+      btnClosePlayer: document.getElementById("btn-close-player"),
+      modalCoverWrap: document.getElementById("modal-cover-wrap"),
+      modalTrack: document.getElementById("modal-track"),
+      modalArtist: document.getElementById("modal-artist"),
+      modalProgressTrack: document.getElementById("modal-progress-track"),
+      modalProgressFill: document.getElementById("modal-progress-fill"),
+      modalTimeCur: document.getElementById("modal-time-cur"),
+      modalTimeDur: document.getElementById("modal-time-dur"),
+      modalBtnPrev: document.getElementById("modal-btn-prev"),
+      modalBtnPlay: document.getElementById("modal-btn-play"),
+      modalBtnNext: document.getElementById("modal-btn-next"),
+      modalPlayIcon: document.getElementById("modal-play-icon"),
+      modalPlaylist: document.getElementById("modal-playlist"),
+      toast: document.getElementById("toast")
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove("show"), 2800);
+    }
+
+    // =========================================================================
+    // TYPEWRITER & CARD RENDER
+    // =========================================================================
+    let typewriterTimer = null;
+    function startTypewriter(targetEl) {
+      clearTimeout(typewriterTimer);
+      if (!targetEl) return;
+      const lines = PROFILE_CONFIG.typewriterLines;
+      let lineIdx = 0, charIdx = 0, deleting = false;
+
+      function tick() {
+        if (!document.body.contains(targetEl)) return;
+        const current = lines[lineIdx] || "";
+        if (!deleting) {
+          charIdx++;
+          targetEl.textContent = current.slice(0, charIdx);
+          if (charIdx >= current.length) {
+            deleting = true;
+            typewriterTimer = setTimeout(tick, 2400);
+            return;
+          }
+          typewriterTimer = setTimeout(tick, 44);
+        } else {
+          charIdx--;
+          targetEl.textContent = current.slice(0, charIdx);
+          if (charIdx <= 0) {
+            deleting = false;
+            lineIdx = (lineIdx + 1) % lines.length;
+            typewriterTimer = setTimeout(tick, 320);
+            return;
+          }
+          typewriterTimer = setTimeout(tick, 24);
+        }
+      }
+      tick();
+    }
+
+    function openUrlAfterAnimation(linkEl, delayMs) {
+      const url = linkEl.getAttribute("href");
+      if (!url || url === "#") return;
+      if (linkEl.dataset.animating === "1") return;
+      linkEl.dataset.animating = "1";
+      linkEl.classList.remove("is-clicked");
+      void linkEl.offsetWidth;
+      linkEl.classList.add("is-clicked");
+
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        linkEl.classList.remove("is-clicked");
+        linkEl.dataset.animating = "0";
+        const win = window.open(url, "_blank", "noopener,noreferrer");
+        if (!win) window.location.href = url;
+      };
+
+      linkEl.addEventListener("animationend", finish, { once: true });
+      setTimeout(finish, delayMs);
+    }
+
+    function renderCard() {
+      const st = PROFILE_CONFIG.telegram.statusState || "online";
+      const stClass = st === "online" ? "is-online" : st === "recently" ? "is-recently" : "is-offline";
+      const avatarInner = PROFILE_CONFIG.avatarUrl
+        ? `<img src="${PROFILE_CONFIG.avatarUrl}" alt="${PROFILE_CONFIG.displayName}" style="width:100%;height:100%;object-fit:cover;">`
+        : `<span>${PROFILE_CONFIG.avatarText}</span>`;
+
+      el.cardContent.innerHTML = `
+        <div class="card-inner">
+          <div class="lp-header">
+            <div class="lp-user">
+              <div class="avatar-ring">
+                <div class="avatar-img">${avatarInner}</div>
+                <span class="status-dot ${stClass}" title="${PROFILE_CONFIG.telegram.statusLabel}"></span>
+              </div>
+              <div>
+                <div class="name-row">
+                  <span class="display-name">${PROFILE_CONFIG.displayName}</span>
+                  <div class="badge-row">
+                    ${PROFILE_CONFIG.badges.map(b => `<span class="badge-chip" title="${b.title}">${b.label}</span>`).join("")}
+                  </div>
+                </div>
+                <div class="handle-sub">${PROFILE_CONFIG.handle}</div>
+                <div class="status-pill">
+                  <span class="status-pill-dot ${stClass}"></span>
+                  <span>${PROFILE_CONFIG.telegram.statusLabel}</span>
+                </div>
+              </div>
+            </div>
+            <div class="meta-right">
+              <span class="meta-pill">⌖ ${PROFILE_CONFIG.location}</span>
+              <span class="meta-pill" title="Просмотры">◉ <span id="views-count">${PROFILE_CONFIG.views}</span></span>
+            </div>
+          </div>
+          <div class="typewriter-box">
+            <span id="tw-text"></span><span class="cursor-caret"></span>
+          </div>
+          <div class="card-divider"></div>
+          <div class="social-grid">
+            ${PROFILE_CONFIG.links.map(link => `
+              <a class="social-item" href="${link.url}" target="_blank" rel="noopener noreferrer">
+                ${SOCIAL_ICONS[link.id]}
+                <span class="social-tooltip">${link.name}</span>
+              </a>
+            `).join("")}
+          </div>
+        </div>
+      `;
+      startTypewriter(document.getElementById("tw-text"));
+
+      el.cardContent.querySelectorAll(".social-item").forEach(item => {
+        item.addEventListener("click", (e) => {
+          e.preventDefault();
+          openUrlAfterAnimation(item, 410);
+        });
+      });
+
+      el.tgNewsCard.href = PROFILE_CONFIG.telegram.channelUrl;
+      const chAvatarHtml = PROFILE_CONFIG.telegram.channelAvatarUrl
+        ? `<img src="${PROFILE_CONFIG.telegram.channelAvatarUrl}" alt="${PROFILE_CONFIG.telegram.channelTitle}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
+        : SOCIAL_ICONS.telegram;
+
+      el.tgNewsCard.innerHTML = `
+        <div class="tg-left">
+          <div class="tg-avatar">${chAvatarHtml}</div>
+          <div class="tg-info">
+            <div class="tg-title">
+              <span>${PROFILE_CONFIG.telegram.channelTitle}</span>
+              <span class="tg-tag">ТГК</span>
+              <span class="tg-date">${PROFILE_CONFIG.telegram.lastPostDate}</span>
+            </div>
+            <div class="tg-sub">${PROFILE_CONFIG.telegram.lastPostText}</div>
+          </div>
+        </div>
+        <div class="tg-go" title="Открыть пост в Telegram">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 17 17 7M7 7h10v10"/>
+          </svg>
+        </div>
+      `;
+
+      renderPlayerMeta();
+    }
+
+    function renderPlayerMeta() {
+      const title = PROFILE_CONFIG.music.title || "Без названия";
+      const artist = PROFILE_CONFIG.music.artist || "Telegram Profile Music";
+      const dur = fmtTime(PROFILE_CONFIG.music.durationSec || 0);
+      const coverHtml = PROFILE_CONFIG.music.coverUrl
+        ? `<img src="${PROFILE_CONFIG.music.coverUrl}" alt="cover">`
+        : `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>`;
+
+      el.playerTrack.textContent = title;
+      el.playerArtist.textContent = artist;
+      el.timeDur.textContent = dur;
+      el.modalTrack.textContent = title;
+      el.modalArtist.textContent = artist;
+      el.modalTimeDur.textContent = dur;
+      if (PROFILE_CONFIG.music.coverUrl) {
+        el.playerCoverWrap.innerHTML = coverHtml;
+      }
+      el.modalCoverWrap.innerHTML = coverHtml;
+      renderPlaylistModal();
+    }
+
+    function renderPlaylistModal() {
+      const list = PROFILE_CONFIG.tracks || [];
+      el.modalPlaylist.innerHTML = list.map((t, idx) => `
+        <div class="pm-item ${idx === currentTrackIdx ? "active" : ""}" data-track-idx="${idx}">
+          <div class="pm-item-cover">
+            ${t.coverUrl ? `<img src="${t.coverUrl}" alt="">` : "♪"}
+          </div>
+          <div class="pm-item-info">
+            <div class="pm-item-name">${t.title || "Track"}</div>
+            <div class="pm-item-sub">${t.artist || "Telegram"}</div>
+          </div>
+          <div class="pm-item-dur">${fmtTime(t.durationSec || 0)}</div>
+        </div>
+      `).join("");
+
+      el.modalPlaylist.querySelectorAll("[data-track-idx]").forEach(row => {
+        row.onclick = () => {
+          const idx = parseInt(row.dataset.trackIdx, 10);
+          if (isNaN(idx)) return;
+          currentTrackIdx = idx;
+          if (htmlAudio) { htmlAudio.pause(); htmlAudio = null; }
+          elapsedSec = 0;
+          el.timeCur.textContent = "00:00";
+          el.modalTimeCur.textContent = "00:00";
+          el.progressFill.style.width = "0%";
+          el.modalProgressFill.style.width = "0%";
+          applyTrackToUI(getActiveTrack());
+          setPlaying(true, true);
+        };
+      });
+    }
+
+    // =========================================================================
+    // 3D TILT & SWIPE-TO-INTERACT BUTTONS ENGINE
+    // =========================================================================
+    const tiltTarget = { rx: 0, ry: 0, scale: 1, gx: 50, gy: 50 };
+    const tiltCur = { rx: 0, ry: 0, scale: 1, gx: 50, gy: 50 };
+    let pointerDownAnywhere = false;
+    let hoveredInteractiveEl = null;
+
+    function setHoveredInteractive(target) {
+      if (hoveredInteractiveEl === target) return;
+      if (hoveredInteractiveEl) hoveredInteractiveEl.classList.remove("is-hovered");
+      hoveredInteractiveEl = target;
+      if (hoveredInteractiveEl) hoveredInteractiveEl.classList.add("is-hovered");
+    }
+
+    function updateTiltFromPoint(clientX, clientY, isPressed) {
+      const rect = el.tiltStage.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const insideCard =
+        clientX >= rect.left && clientX <= rect.right &&
+        clientY >= rect.top && clientY <= rect.bottom;
+      if (!insideCard && !isPressed) return;
+      const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height) * 2 - 1));
+      const maxDeg = isPressed ? 14 : 11;
+      tiltTarget.ry = nx * maxDeg;
+      tiltTarget.rx = -ny * maxDeg;
+      tiltTarget.scale = isPressed && insideCard ? 0.985 : 1.01;
+      tiltTarget.gx = ((nx + 1) / 2) * 100;
+      tiltTarget.gy = ((ny + 1) / 2) * 100;
+      el.tiltStage.classList.add("is-active");
+    }
+
+    function resetTilt() {
+      pointerDownAnywhere = false;
+      tiltTarget.rx = 0;
+      tiltTarget.ry = 0;
+      tiltTarget.scale = 1;
+      el.tiltStage.classList.remove("is-active");
+      setHoveredInteractive(null);
+    }
+
+    window.addEventListener("pointerdown", (e) => {
+      if (el.modalBackdrop.classList.contains("open")) return;
+      if (!e.target.closest("a, button, #player-bar")) {
+        pointerDownAnywhere = true;
+      }
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const hitBtn = under && under.closest(".social-item, .tg-news-card, .ctrl-btn");
+      setHoveredInteractive(hitBtn || null);
+      if (e.target.closest("#tilt-stage") && !e.target.closest("a, button")) {
+        updateTiltFromPoint(e.clientX, e.clientY, true);
+      }
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (el.modalBackdrop.classList.contains("open")) return;
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const hitBtn = under && under.closest(".social-item, .tg-news-card, .ctrl-btn");
+      setHoveredInteractive(hitBtn || null);
+
+      const rect = el.tiltStage.getBoundingClientRect();
+      const overCard =
+        e.clientX >= rect.left && e.clientX <= rect.right &&
+        e.clientY >= rect.top && e.clientY <= rect.bottom;
+
+      if (e.pointerType === "mouse") {
+        if (overCard) updateTiltFromPoint(e.clientX, e.clientY, false);
+        else resetTilt();
+      } else if (pointerDownAnywhere) {
+        if (overCard) updateTiltFromPoint(e.clientX, e.clientY, true);
+        else {
+          tiltTarget.rx = 0; tiltTarget.ry = 0; tiltTarget.scale = 1;
+          el.tiltStage.classList.remove("is-active");
+        }
+      }
+    });
+
+    window.addEventListener("pointerup", () => { if (pointerDownAnywhere) resetTilt(); setHoveredInteractive(null); });
+    window.addEventListener("pointercancel", resetTilt);
+
+    function animateTilt() {
+      const k = 0.14;
+      tiltCur.rx += (tiltTarget.rx - tiltCur.rx) * k;
+      tiltCur.ry += (tiltTarget.ry - tiltCur.ry) * k;
+      tiltCur.scale += (tiltTarget.scale - tiltCur.scale) * k;
+      tiltCur.gx += (tiltTarget.gx - tiltCur.gx) * 0.2;
+      tiltCur.gy += (tiltTarget.gy - tiltCur.gy) * 0.2;
+
+      el.tiltStage.style.transform =
+        `rotateX(${tiltCur.rx.toFixed(3)}deg) rotateY(${tiltCur.ry.toFixed(3)}deg) scale(${tiltCur.scale.toFixed(4)})`;
+      el.cardGlare.style.setProperty("--gx", `${tiltCur.gx.toFixed(1)}%`);
+      el.cardGlare.style.setProperty("--gy", `${tiltCur.gy.toFixed(1)}%`);
+      requestAnimationFrame(animateTilt);
+    }
+
+    // =========================================================================
+    // LIVE CONSTELLATION CANVAS BACKGROUND
+    // =========================================================================
+    const canvas = document.getElementById("bg-canvas");
+    const ctx = canvas.getContext("2d");
+    let cw = 0, ch = 0, dpr = 1;
+    let particles = [];
+    let pointer = { x: 0, y: 0, active: false };
+    let smoothPtr = { x: 0, y: 0, strength: 0 };
+
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cw = window.innerWidth;
+      ch = window.innerHeight;
+      canvas.width = Math.floor(cw * dpr);
+      canvas.height = Math.floor(ch * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!pointer.active) {
+        pointer.x = cw / 2;
+        pointer.y = ch / 2;
+        smoothPtr.x = cw / 2;
+        smoothPtr.y = ch / 2;
+      }
+
+      particles = [];
+      const count = Math.max(42, Math.min(95, Math.floor((cw * ch) / 12500)));
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * cw,
+          y: Math.random() * ch,
+          vx: (Math.random() - 0.5) * 0.36,
+          vy: (Math.random() - 0.5) * 0.36,
+          r: Math.random() * 1.6 + 0.8,
+          twinkle: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function renderBg() {
+      ctx.fillStyle = "#040406";
+      ctx.fillRect(0, 0, cw, ch);
+      const linkDist = Math.min(145, Math.max(105, cw * 0.18));
+
+      smoothPtr.x += (pointer.x - smoothPtr.x) * 0.08;
+      smoothPtr.y += (pointer.y - smoothPtr.y) * 0.08;
+      smoothPtr.strength += ((pointer.active ? 1 : 0) - smoothPtr.strength) * 0.06;
+
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.twinkle += 0.022;
+        if (p.x < 0 || p.x > cw) p.vx *= -1;
+        if (p.y < 0 || p.y > ch) p.vy *= -1;
+
+        if (smoothPtr.strength > 0.02) {
+          const dx = smoothPtr.x - p.x;
+          const dy = smoothPtr.y - p.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 175 && d > 8) {
+            const pull = (1 - d / 175) * 0.11 * smoothPtr.strength;
+            p.x += (dx / d) * pull;
+            p.y += (dy / d) * pull;
+          }
+        }
+      }
+
+      for (let i = 0; i < particles.length; i++) {
+        const a = particles[i];
+        for (let j = i + 1; j < particles.length; j++) {
+          const b = particles[j];
+          const dist = Math.hypot(a.x - b.x, a.y - b.y);
+          if (dist < linkDist) {
+            const alpha = (1 - dist / linkDist) * 0.28;
+            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+        if (smoothPtr.strength > 0.02) {
+          const pd = Math.hypot(a.x - smoothPtr.x, a.y - smoothPtr.y);
+          if (pd < linkDist * 1.25) {
+            const alpha = (1 - pd / (linkDist * 1.25)) * 0.42 * smoothPtr.strength;
+            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(smoothPtr.x, smoothPtr.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      for (const p of particles) {
+        const a = 0.55 + Math.sin(p.twinkle) * 0.35;
+        ctx.fillStyle = `rgba(255, 255, 255, ${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(renderBg);
+    }
+
+    function setBgPointer(x, y) {
+      if (smoothPtr.strength < 0.05) {
+        smoothPtr.x = x;
+        smoothPtr.y = y;
+      }
+      pointer.x = x;
+      pointer.y = y;
+      pointer.active = true;
+    }
+
+    window.addEventListener("pointerdown", (e) => setBgPointer(e.clientX, e.clientY));
+    window.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse" || e.buttons > 0) setBgPointer(e.clientX, e.clientY);
+    });
+    window.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") pointer.active = false; });
+    window.addEventListener("pointercancel", () => { pointer.active = false; });
+    window.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") pointer.active = false; });
+
+    // =========================================================================
+    // AUDIO PLAYER (реальные треки из Telegram, native Blob decode)
+    // =========================================================================
+    let isPlaying = false;
+    let elapsedSec = 0;
+    let playerTimer = null;
+    let htmlAudio = null;
+    let currentTrackIdx = 0;
+    let initialSyncPromise = null;
+    const audioBlobCache = {};
+
+    function fmtTime(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const m = String(Math.floor(s / 60)).padStart(2, "0");
+      const r = String(s % 60).padStart(2, "0");
+      return `${m}:${r}`;
+    }
+
+    function getActiveTrack() {
+      if (PROFILE_CONFIG.tracks && PROFILE_CONFIG.tracks.length > 0) {
+        if (currentTrackIdx >= PROFILE_CONFIG.tracks.length) currentTrackIdx = 0;
+        return PROFILE_CONFIG.tracks[currentTrackIdx];
+      }
+      return PROFILE_CONFIG.music;
+    }
+
+    function applyTrackToUI(track) {
+      if (!track) return;
+      PROFILE_CONFIG.music.title = track.title || "Без названия";
+      PROFILE_CONFIG.music.artist = track.artist || "Telegram Profile Music";
+      PROFILE_CONFIG.music.durationSec = track.durationSec || 97;
+      if (track.coverUrl) PROFILE_CONFIG.music.coverUrl = track.coverUrl;
+      PROFILE_CONFIG.music.audioUrl = track.audioUrl || "";
+      PROFILE_CONFIG.music.audioFeedUrl = track.audioFeedUrl || "";
+      renderPlayerMeta();
+    }
+
+    function dataUriToBlobUrlManual(dataUri) {
+      const comma = dataUri.indexOf(",");
+      if (comma === -1) return dataUri;
+      const mime = dataUri.slice(5, comma).split(";")[0] || "audio/mpeg";
+      const bin = atob(dataUri.slice(comma + 1).trim());
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([arr], { type: mime }));
+    }
+
+    async function resolveTrackAudioUrl(track) {
+      if (track.audioUrl) return { url: track.audioUrl, err: "" };
+      const key = track.id || track.audioFeedUrl;
+      if (key && audioBlobCache[key]) return { url: audioBlobCache[key], err: "" };
+
+      let feed = (track.audioFeedUrl || "").trim();
+      if (!feed && initialSyncPromise) {
+        await initialSyncPromise;
+        const fresh = getActiveTrack();
+        feed = (fresh.audioFeedUrl || "").trim();
+      }
+      if (!feed) return { url: "", err: "нет ссылки на аудио" };
+
+      el.playerArtist.textContent = "Загрузка аудио…";
+      try {
+        const res = await fetch(feed);
+        if (!res.ok) return { url: "", err: `HTTP ${res.status}` };
+        const dataUri = (await res.text()).trim();
+        let blobUrl = "";
+        try {
+          const blob = await (await fetch(dataUri)).blob();
+          blobUrl = URL.createObjectURL(blob);
+        } catch (_) {
+          blobUrl = dataUriToBlobUrlManual(dataUri);
+        }
+        if (key) audioBlobCache[key] = blobUrl;
+        return { url: blobUrl, err: "" };
+      } catch (e) {
+        return { url: "", err: (e && e.message) ? e.message : "ошибка сети" };
+      } finally {
+        el.playerArtist.textContent = track.artist || "Telegram Profile Music";
+      }
+    }
+
+    async function setPlaying(play, userInitiated = false) {
+      let track = getActiveTrack();
+      const playSvg = '<polygon points="6 4 20 12 6 20 6 4"></polygon>';
+      const pauseSvg = '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>';
+      const syncPlayIcons = (playing) => {
+        const svg = playing ? pauseSvg : playSvg;
+        el.playIcon.innerHTML = svg;
+        el.modalPlayIcon.innerHTML = svg;
+        el.modalCoverWrap.classList.toggle("is-playing", playing);
+      };
+
+      if (!play) {
+        isPlaying = false;
+        syncPlayIcons(false);
+        clearInterval(playerTimer);
+        if (htmlAudio) htmlAudio.pause();
+        return;
+      }
+
+      isPlaying = true;
+      syncPlayIcons(true);
+
+      const resolved = await resolveTrackAudioUrl(track);
+      track = getActiveTrack();
+      if (!isPlaying) return;
+
+      if (!resolved.url) {
+        if (userInitiated) showToast(`Аудио не загрузилось (${resolved.err})`);
+        setPlaying(false);
+        return;
+      }
+
+      const trackKey = track.id || resolved.url;
+      if (!htmlAudio || htmlAudio.dataset.trackKey !== trackKey) {
+        if (htmlAudio) htmlAudio.pause();
+        htmlAudio = new Audio(resolved.url);
+        htmlAudio.dataset.trackKey = trackKey;
+        htmlAudio.volume = 0.55;
+        htmlAudio.onended = () => {
+          if (PROFILE_CONFIG.tracks && PROFILE_CONFIG.tracks.length > 1) {
+            switchTrack(1);
+          } else {
+            htmlAudio.currentTime = 0;
+            htmlAudio.play().catch(() => {});
+          }
+        };
+      }
+
+      htmlAudio.play().catch((err) => {
+        if (userInitiated) showToast(`Нажми Play ещё раз (${err.name || "autoplay"})`);
+      });
+
+      clearInterval(playerTimer);
+      playerTimer = setInterval(() => {
+        const dur = (htmlAudio && htmlAudio.duration && isFinite(htmlAudio.duration))
+          ? htmlAudio.duration
+          : (track.durationSec || 100);
+        elapsedSec = htmlAudio ? htmlAudio.currentTime : 0;
+        const pct = `${Math.min(100, (elapsedSec / dur) * 100)}%`;
+        el.timeCur.textContent = fmtTime(elapsedSec);
+        el.timeDur.textContent = fmtTime(dur);
+        el.progressFill.style.width = pct;
+        el.modalTimeCur.textContent = fmtTime(elapsedSec);
+        el.modalTimeDur.textContent = fmtTime(dur);
+        el.modalProgressFill.style.width = pct;
+      }, 300);
+    }
+
+    function switchTrack(delta) {
+      const list = PROFILE_CONFIG.tracks || [];
+      if (list.length <= 1) return;
+      currentTrackIdx = (currentTrackIdx + delta + list.length) % list.length;
+      const track = getActiveTrack();
+      if (htmlAudio) { htmlAudio.pause(); htmlAudio = null; }
+      elapsedSec = 0;
+      el.timeCur.textContent = "00:00";
+      el.modalTimeCur.textContent = "00:00";
+      el.progressFill.style.width = "0%";
+      el.modalProgressFill.style.width = "0%";
+      applyTrackToUI(track);
+      setPlaying(true, true);
+    }
+
+    function pulseCtrlBtn(btn) {
+      btn.classList.remove("is-pressed", "is-hovered");
+      void btn.offsetWidth;
+      btn.classList.add("is-pressed");
+      const cleanup = () => btn.classList.remove("is-pressed");
+      btn.addEventListener("animationend", cleanup, { once: true });
+      setTimeout(cleanup, 340);
+      btn.blur();
+    }
+
+    function bindSeek(trackEl) {
+      trackEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!htmlAudio || !htmlAudio.duration) return;
+        const r = trackEl.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+        htmlAudio.currentTime = ratio * htmlAudio.duration;
+      });
+    }
+
+    el.btnPlay.addEventListener("click", (e) => { e.stopPropagation(); pulseCtrlBtn(el.btnPlay); setPlaying(!isPlaying, true); });
+    el.btnPrev.addEventListener("click", (e) => { e.stopPropagation(); pulseCtrlBtn(el.btnPrev); switchTrack(-1); });
+    el.btnNext.addEventListener("click", (e) => { e.stopPropagation(); pulseCtrlBtn(el.btnNext); switchTrack(1); });
+    el.modalBtnPlay.addEventListener("click", () => { pulseCtrlBtn(el.modalBtnPlay); setPlaying(!isPlaying, true); });
+    el.modalBtnPrev.addEventListener("click", () => { pulseCtrlBtn(el.modalBtnPrev); switchTrack(-1); });
+    el.modalBtnNext.addEventListener("click", () => { pulseCtrlBtn(el.modalBtnNext); switchTrack(1); });
+    bindSeek(el.progressTrack);
+    bindSeek(el.modalProgressTrack);
+
+    function setPlayerModal(open) {
+      if (open) {
+        renderPlaylistModal();
+        document.body.classList.add("player-open");
+        requestAnimationFrame(() => el.modalBackdrop.classList.add("open"));
+      } else {
+        el.modalBackdrop.classList.remove("open");
+        document.body.classList.remove("player-open");
+      }
+    }
+    el.playerBar.addEventListener("click", (e) => {
+      if (e.target.closest(".ctrl-btn, .progress-track")) return;
+      setPlayerModal(true);
+    });
+    el.btnClosePlayer.addEventListener("click", () => {
+      pulseCtrlBtn(el.btnClosePlayer);
+      setPlayerModal(false);
+    });
+    el.modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === el.modalBackdrop) setPlayerModal(false);
+    });
+
+    // =========================================================================
+    // SPLASH
+    // =========================================================================
+    function enterSite() {
+      el.splash.classList.add("hidden");
+      document.body.classList.add("entered");
+    }
+    el.splash.addEventListener("click", enterSite);
+    el.splash.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") enterSite(); });
+
+    // =========================================================================
+    // TELEGRAM LIVE FEED SYNC
+    // =========================================================================
+    function applyTelegramData(data) {
+      if (!data) return;
+      if (data.user) {
+        if (data.user.displayName) PROFILE_CONFIG.displayName = data.user.displayName;
+        if (data.user.handle) PROFILE_CONFIG.handle = data.user.handle;
+        if (data.user.avatarUrl) PROFILE_CONFIG.avatarUrl = data.user.avatarUrl;
+        if (data.user.statusState) PROFILE_CONFIG.telegram.statusState = data.user.statusState;
+        if (data.user.statusLabel) PROFILE_CONFIG.telegram.statusLabel = data.user.statusLabel;
+        if (data.user.bio) PROFILE_CONFIG.typewriterLines = [data.user.bio];
+        el.splashLogo.textContent = PROFILE_CONFIG.displayName;
+      }
+      if (Array.isArray(data.tracks) && data.tracks.length > 0) {
+        PROFILE_CONFIG.tracks = data.tracks;
+        if (!htmlAudio || !isPlaying) applyTrackToUI(getActiveTrack());
+      } else if (data.music && data.music.title) {
+        PROFILE_CONFIG.tracks = [data.music];
+        if (!htmlAudio || !isPlaying) applyTrackToUI(data.music);
+      }
+      if (data.channel) {
+        if (data.channel.title) PROFILE_CONFIG.telegram.channelTitle = data.channel.title;
+        if (data.channel.avatarUrl) PROFILE_CONFIG.telegram.channelAvatarUrl = data.channel.avatarUrl;
+        if (data.channel.url) PROFILE_CONFIG.telegram.channelUrl = data.channel.url;
+        if (data.channel.lastPostText) PROFILE_CONFIG.telegram.lastPostText = data.channel.lastPostText;
+        if (data.channel.lastPostDate) PROFILE_CONFIG.telegram.lastPostDate = data.channel.lastPostDate;
+      }
+      el.tgNewsCard.addEventListener("click", (e) => {
+      e.preventDefault();
+      openUrlAfterAnimation(el.tgNewsCard, 440);
+    });
+
+    renderCard();
+    }
+
+    async function syncTelegramFeed() {
+      const apiUrl = (PROFILE_CONFIG.telegram.feedUrl || "").trim();
+      const rawUrl = (PROFILE_CONFIG.telegram.rawFallbackUrl || "").trim();
+      let data = null;
+
+      if (apiUrl) {
+        try {
+          const res = await fetch(`${apiUrl}${apiUrl.includes("?") ? "&" : "?"}_t=${Date.now()}`, { cache: "no-store" });
+          if (res.ok) {
+            const g = await res.json();
+            const content = g && g.files && g.files["bio_state.json"] && g.files["bio_state.json"].content;
+            data = content ? JSON.parse(content) : g;
+          }
+        } catch (_) {}
+      }
+
+      if (!data && rawUrl) {
+        try {
+          const res = await fetch(`${rawUrl}?_t=${Date.now()}`, { cache: "no-store" });
+          if (res.ok) data = await res.json();
+        } catch (_) {}
+      }
+
+      if (data) {
+        try { localStorage.setItem("bio_tg_cache_v2", JSON.stringify(data)); } catch (_) {}
+        applyTelegramData(data);
+      }
+    }
+
+    async function hitViewsCounter() {
+      const elCount = () => document.getElementById("views-count");
+      try {
+        const res = await fetch(`${PROFILE_CONFIG.viewsHitUrl}?_t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) {
+          const j = await res.json();
+          if (typeof j.value === "number") {
+            PROFILE_CONFIG.views = j.value;
+            try { localStorage.setItem("bio_views_fallback", String(j.value)); } catch (_) {}
+            if (elCount()) elCount().textContent = String(j.value);
+            return;
+          }
+        }
+      } catch (_) {}
+
+      try {
+        const prev = parseInt(localStorage.getItem("bio_views_fallback") || "0", 10) || 0;
+        const next = prev + 1;
+        localStorage.setItem("bio_views_fallback", String(next));
+        PROFILE_CONFIG.views = next;
+        if (elCount()) elCount().textContent = String(next);
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    try {
+      const cached = localStorage.getItem("bio_tg_cache_v2");
+      if (cached) applyTelegramData(JSON.parse(cached));
+    } catch (_) {}
+
+    el.tgNewsCard.addEventListener("click", (e) => {
+      e.preventDefault();
+      openUrlAfterAnimation(el.tgNewsCard, 440);
+    });
+
+    renderCard();
+    hitViewsCounter();
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+    requestAnimationFrame(renderBg);
+    requestAnimationFrame(animateTilt);
+    initialSyncPromise = syncTelegramFeed();
+    setInterval(syncTelegramFeed, 45000);
+  </script>
+</body>
+</html>
